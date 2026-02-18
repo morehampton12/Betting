@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GAA Odds Dashboard</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+
+<!-- ── TOP NAVBAR ─────────────────────────────────────────────────── -->
+<nav class="navbar navbar-dark fixed-top px-3 navbar-main">
+  <div class="d-flex align-items-center gap-3">
+    <button class="btn btn-sm btn-outline-secondary" id="sidebarToggle">
+      <i class="fa fa-bars"></i>
+    </button>
+    <span class="navbar-brand mb-0 d-flex align-items-center gap-2">
+      <span class="gaa-logo">⚽</span>
+      <span class="fw-bold">GAA <span class="text-success">Odds</span> Dashboard</span>
+    </span>
+    {% if demo_mode %}
+    <span class="badge bg-warning text-dark ms-2">DEMO MODE</span>
+    {% endif %}
+  </div>
+  <div class="d-flex align-items-center gap-3">
+    <div class="d-flex align-items-center gap-2 text-secondary small">
+      <i class="fa fa-circle text-success pulse-dot"></i>
+      <span id="lastUpdated">Updating…</span>
+    </div>
+    <div class="input-group input-group-sm" style="width:200px">
+      <input type="text" class="form-control bg-dark border-secondary text-light" id="globalSearch" placeholder="Search team…">
+      <button class="btn btn-success" onclick="doSearch()"><i class="fa fa-search"></i></button>
+    </div>
+  </div>
+</nav>
+
+<!-- ── LAYOUT ─────────────────────────────────────────────────────── -->
+<div class="d-flex" id="mainLayout">
+
+  <!-- Sidebar -->
+  <div id="sidebar" class="sidebar-panel d-flex flex-column">
+    <div class="sidebar-header">UPCOMING MATCHES</div>
+    <div id="matchList" class="match-list flex-grow-1 overflow-auto"></div>
+    <div class="sidebar-footer">
+      <div class="small text-secondary text-center">
+        Paddy Power &amp; Boylesports
+      </div>
+    </div>
+  </div>
+
+  <!-- Main content -->
+  <main class="main-content flex-grow-1">
+
+    <!-- Tab nav -->
+    <ul class="nav nav-tabs dash-tabs px-3 pt-3" id="mainTabs">
+      <li class="nav-item">
+        <a class="nav-link active" data-tab="odds" href="#"><i class="fa fa-chart-line me-1"></i>Odds</a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" data-tab="injuries" href="#"><i class="fa fa-user-injured me-1"></i>Injuries</a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" data-tab="social" href="#"><i class="fab fa-reddit-alien me-1"></i>Social</a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" data-tab="preview" href="#"><i class="fa fa-binoculars me-1"></i>Preview</a>
+      </li>
+    </ul>
+
+    <!-- ── ODDS TAB ───────────────────────────────────────────────── -->
+    <div class="tab-pane p-3" id="tab-odds">
+      <!-- Selected match header -->
+      <div id="oddsMatchHeader" class="match-header-card mb-3 d-none">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <h5 id="oddsMatchTitle" class="mb-1"></h5>
+            <small id="oddsMatchMeta" class="text-secondary"></small>
+          </div>
+          <div class="best-odds-row text-end">
+            <div class="small text-secondary mb-1">Best Available Odds</div>
+            <div class="d-flex gap-4">
+              <div class="text-center">
+                <div class="best-odds-label">HOME</div>
+                <div class="best-odds-val text-success" id="bestHome">–</div>
+              </div>
+              <div class="text-center">
+                <div class="best-odds-label">DRAW</div>
+                <div class="best-odds-val text-warning" id="bestDraw">–</div>
+              </div>
+              <div class="text-center">
+                <div class="best-odds-label">AWAY</div>
+                <div class="best-odds-val text-info" id="bestAway">–</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Odds type tabs -->
+      <ul class="nav nav-pills mb-3" id="oddsTypeTabs">
+        <li class="nav-item"><a class="nav-link active" data-otype="moneyline" href="#">1X2</a></li>
+        <li class="nav-item"><a class="nav-link" data-otype="handicap" href="#">Handicap</a></li>
+        <li class="nav-item"><a class="nav-link" data-otype="totals" href="#">Totals</a></li>
+      </ul>
+
+      <!-- Odds tables -->
+      <div id="oddsContent">
+        <div id="oddsPlaceholder" class="text-center text-secondary py-5">
+          <i class="fa fa-arrow-left fa-2x mb-3 d-block"></i>
+          Select a match from the sidebar to view odds
+        </div>
+        <div id="moneylineTable" class="odds-table-wrap d-none"></div>
+        <div id="handicapTable" class="odds-table-wrap d-none"></div>
+        <div id="totalsTable" class="odds-table-wrap d-none"></div>
+      </div>
+
+      <!-- Odds movement chart -->
+      <div id="movementWrap" class="mt-4 d-none">
+        <h6 class="text-secondary">1X2 Odds Movement</h6>
+        <canvas id="oddsChart" height="100"></canvas>
+      </div>
+    </div>
+
+    <!-- ── INJURIES TAB ───────────────────────────────────────────── -->
+    <div class="tab-pane p-3 d-none" id="tab-injuries">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0">Injury &amp; Suspension Updates</h5>
+        <div class="d-flex gap-2">
+          <select class="form-select form-select-sm bg-dark border-secondary text-light" id="injuryTeamFilter" onchange="filterInjuries()">
+            <option value="">All Teams</option>
+          </select>
+          <select class="form-select form-select-sm bg-dark border-secondary text-light" id="injuryStatusFilter" onchange="filterInjuries()">
+            <option value="">All Statuses</option>
+            <option value="Out">Out</option>
+            <option value="Doubtful">Doubtful</option>
+            <option value="Monitoring">Monitoring</option>
+            <option value="Available">Available</option>
+          </select>
+        </div>
+      </div>
+      <div id="injuriesContainer" class="row g-3"></div>
+    </div>
+
+    <!-- ── SOCIAL TAB ─────────────────────────────────────────────── -->
+    <div class="tab-pane p-3 d-none" id="tab-social">
+      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h5 class="mb-0">Social Feed</h5>
+        <div class="d-flex gap-2 align-items-center">
+          <div class="btn-group btn-group-sm" id="platformFilter">
+            <button class="btn btn-outline-secondary active" data-platform="">All</button>
+            <button class="btn btn-outline-secondary" data-platform="reddit">
+              <i class="fab fa-reddit-alien me-1"></i>Reddit
+            </button>
+            <button class="btn btn-outline-secondary" data-platform="twitter">
+              <i class="fab fa-x-twitter me-1"></i>Twitter/X
+            </button>
+          </div>
+          <input type="text" class="form-control form-control-sm bg-dark border-secondary text-light"
+            id="socialSearch" placeholder="Filter by team…" style="width:150px"
+            oninput="filterSocial(this.value)">
+        </div>
+      </div>
+      <div id="socialContainer"></div>
+    </div>
+
+    <!-- ── PREVIEW TAB ────────────────────────────────────────────── -->
+    <div class="tab-pane p-3 d-none" id="tab-preview">
+      <div id="previewPlaceholder" class="text-center text-secondary py-5">
+        <i class="fa fa-arrow-left fa-2x mb-3 d-block"></i>
+        Select a match from the sidebar to view the preview
+      </div>
+      <div id="previewContent" class="d-none">
+        <div class="row g-3">
+          <!-- H2H -->
+          <div class="col-lg-4">
+            <div class="stat-card h-100">
+              <div class="stat-card-title">Head to Head</div>
+              <div class="h2h-bar-wrap my-3">
+                <div class="d-flex justify-content-between mb-1">
+                  <span class="text-success fw-bold" id="h2hHomeWins">0</span>
+                  <span class="text-secondary" id="h2hDraws">0D</span>
+                  <span class="text-info fw-bold" id="h2hAwayWins">0</span>
+                </div>
+                <div class="progress" style="height:10px">
+                  <div id="h2hHomeBar" class="progress-bar bg-success"></div>
+                  <div id="h2hDrawBar" class="progress-bar bg-secondary"></div>
+                  <div id="h2hAwayBar" class="progress-bar bg-info"></div>
+                </div>
+                <div class="d-flex justify-content-between mt-1 small text-secondary">
+                  <span id="h2hHomeName">Home</span>
+                  <span id="h2hAwayName">Away</span>
+                </div>
+              </div>
+              <div class="small fw-bold text-secondary mb-2">Recent Meetings</div>
+              <div id="h2hRecent"></div>
+            </div>
+          </div>
+          <!-- Form -->
+          <div class="col-lg-4">
+            <div class="stat-card h-100">
+              <div class="stat-card-title">Form (Last 5)</div>
+              <div class="mt-3">
+                <div class="mb-2">
+                  <div class="small text-secondary mb-1" id="formHomeLabel">Home</div>
+                  <div id="homeForm" class="d-flex gap-1"></div>
+                </div>
+                <div class="mt-3">
+                  <div class="small text-secondary mb-1" id="formAwayLabel">Away</div>
+                  <div id="awayForm" class="d-flex gap-1"></div>
+                </div>
+              </div>
+              <div class="mt-3">
+                <div class="stat-card-title">Scoring Average</div>
+                <div class="d-flex justify-content-between mt-2">
+                  <div class="text-center">
+                    <div class="fs-4 fw-bold text-success" id="homeAvgScore">–</div>
+                    <div class="small text-secondary">Goals/game</div>
+                    <div class="small text-secondary" id="homeAvgName">Home</div>
+                  </div>
+                  <div class="text-center text-secondary fs-5 align-self-center">vs</div>
+                  <div class="text-center">
+                    <div class="fs-4 fw-bold text-info" id="awayAvgScore">–</div>
+                    <div class="small text-secondary">Goals/game</div>
+                    <div class="small text-secondary" id="awayAvgName">Away</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- Prediction -->
+          <div class="col-lg-4">
+            <div class="stat-card h-100">
+              <div class="stat-card-title">Our Prediction</div>
+              <div class="text-center mt-3">
+                <div class="prediction-badge mb-3" id="predictionText">–</div>
+                <div class="small text-secondary mb-1">Confidence</div>
+                <div class="progress mb-2" style="height:8px">
+                  <div id="confidenceBar" class="progress-bar bg-success" style="width:0%"></div>
+                </div>
+                <div class="small text-secondary" id="confidenceLabel">0%</div>
+              </div>
+              <div class="mt-3">
+                <div class="stat-card-title">Key Battles</div>
+                <ul id="keyBattles" class="mt-2 small text-secondary ps-3"></ul>
+              </div>
+            </div>
+          </div>
+          <!-- Analysis -->
+          <div class="col-12">
+            <div class="stat-card">
+              <div class="stat-card-title">Match Analysis</div>
+              <p id="analysisText" class="mt-2 text-secondary small lh-lg"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Loading overlay -->
+<div id="loadingOverlay" class="loading-overlay">
+  <div class="spinner-border text-success"></div>
+</div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script>
+  const REFRESH_INTERVAL = {{ refresh_interval }} * 1000;
+  const DEMO_MODE = {{ 'true' if demo_mode else 'false' }};
+</script>
+<script src="/static/js/dashboard.js"></script>
+</body>
+</html>
